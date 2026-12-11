@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Påminnelser · COMPANY9</title>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#fff; --ink-2:rgba(255,255,255,.7); --ink-3:rgba(255,255,255,.42); --line:rgba(255,255,255,.12); --teal:#19b5a5; --red:#e5383b; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #000; color: var(--ink); font-family: Jost, -apple-system, "Helvetica Neue", Arial, sans-serif; font-weight: 300; padding: 28px 20px 48px; max-width: 520px; margin: 0 auto; -webkit-font-smoothing: antialiased; }
+  .brand { display: flex; align-items: center; font-size: 12px; font-weight: 500; letter-spacing: .32em; text-transform: uppercase; color: var(--ink-2); }
+  .brand i { width: 8px; height: 8px; border-radius: 50%; background: var(--red); margin-right: 12px; }
+  h1 { font-size: 30px; font-weight: 600; letter-spacing: -.02em; margin: 26px 0 6px; }
+  .sub { color: var(--ink-3); font-size: 15px; margin-bottom: 22px; }
+  label { display: block; font-size: 11px; font-weight: 600; letter-spacing: .28em; text-transform: uppercase; color: var(--ink-3); margin: 18px 0 8px; }
+  input { width: 100%; background: #0d0d0d; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); font: 400 17px Jost, sans-serif; padding: 14px; -webkit-appearance: none; appearance: none; }
+  input:focus { outline: none; border-color: var(--teal); }
+  #title { font-size: 19px; padding: 16px; }
+  .seg { display: flex; flex-wrap: wrap; margin: -4px; }
+  .seg button { margin: 4px; padding: 10px 16px; border-radius: 999px; border: 1px solid var(--line); background: #0d0d0d; color: var(--ink-2); font: 500 14px Jost, sans-serif; }
+  .seg button.on { border-color: var(--teal); color: #000; background: var(--teal); }
+  #date { display: none; margin-top: 10px; color-scheme: dark; }
+  .btn { display: block; width: 100%; margin-top: 24px; padding: 17px; border-radius: 14px; border: 0; background: var(--teal); color: #000; font: 600 16px Jost, sans-serif; }
+  .btn:disabled { opacity: .5; }
+  .msg { min-height: 20px; margin-top: 14px; font-size: 14px; color: var(--ink-2); text-align: center; }
+  .msg.err { color: var(--red); }
+  h2 { display: flex; justify-content: space-between; align-items: baseline; font-size: 12px; font-weight: 600; letter-spacing: .3em; text-transform: uppercase; margin: 34px 0 6px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+  h2 span { color: var(--ink-3); letter-spacing: .2em; }
+  ul { list-style: none; }
+  li { display: flex; align-items: flex-start; padding: 14px 0; border-bottom: 1px solid var(--line); transition: opacity .4s; }
+  li.gone { opacity: .25; }
+  .check { width: 26px; height: 26px; flex-shrink: 0; margin: 1px 14px 0 0; border-radius: 50%; border: 2px solid var(--ink-3); background: transparent; }
+  li.overdue .check { border-color: var(--red); }
+  li.today .check { border-color: var(--teal); }
+  li.gone .check { background: var(--teal); border-color: var(--teal); }
+  .t { flex: 1; min-width: 0; }
+  .t div { font-size: 17px; font-weight: 400; word-wrap: break-word; }
+  .t small { display: block; font-size: 13px; color: var(--ink-3); margin-top: 3px; }
+  .due { font-size: 13px; font-weight: 500; color: var(--ink-3); margin-left: 12px; padding-top: 3px; white-space: nowrap; }
+  li.overdue .due { color: var(--red); }
+  li.today .due { color: var(--teal); }
+  .empty { color: var(--ink-3); font-size: 15px; padding: 16px 0; }
+  .hint { color: var(--ink-3); font-size: 13px; margin-top: 10px; }
+</style>
+</head>
+<body>
+  <div class="brand"><i></i>COMPANY9 · Lounge</div>
+  <h1>Påminnelser</h1>
+  <p class="sub">Det du lägger till syns på TV:n i loungen inom några sekunder.</p>
+
+  <form id="form" autocomplete="off">
+    <input id="title" placeholder="Vad ska vi komma ihåg?" maxlength="120" enterkeyhint="done">
+    <label>När</label>
+    <div class="seg" id="when">
+      <button type="button" data-v="" class="on">Inget datum</button>
+      <button type="button" data-v="0">Idag</button>
+      <button type="button" data-v="1">Imorgon</button>
+      <button type="button" data-v="pick">Välj datum</button>
+    </div>
+    <input type="date" id="date">
+    <label for="who">Ditt namn (valfritt)</label>
+    <input id="who" placeholder="Visas under uppgiften" maxlength="40">
+    <button class="btn" id="addBtn" type="submit">Lägg till på TV:n</button>
+    <div class="msg" id="msg"></div>
+  </form>
+
+  <h2>På listan nu <span id="count"></span></h2>
+  <ul id="list"><li class="empty">Hämtar…</li></ul>
+  <p class="hint">Tryck på cirkeln för att bocka av. Avbockade uppgifter försvinner från TV:n.</p>
+
+<script>
+  // The key comes from the QR code (#key) and never sits in this public file.
+  var API = "https://script.google.com/macros/s/AKfycbw8Az9ROzbmXrwqnlsM7nfDjjxqy0vAR3ax8rDQwhg8aA8yIanM6QmEkGnq2b1diebAdQ/exec";
+  var K = (location.hash || "").replace(/^#/, "");
+  // GET with plain parameters: a "simple" CORS request, no Google sign-in involved.
+  function api(params, ok, fail) {
+    params.k = K;
+    var q = Object.keys(params).map(function (n) { return n + "=" + encodeURIComponent(params[n] == null ? "" : params[n]); }).join("&");
+    fetch(API + "?" + q).then(function (r) { return r.json(); }).then(function (d) {
+      if (d && d.ok) ok(d.tasks); else fail({ message: (d && d.error) || "Något gick fel" });
+    }).catch(function () { fail({ message: "Ingen kontakt. Försök igen." }); });
+  }
+  var when = "";
+  function $(id) { return document.getElementById(id); }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function iso(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function msg(t, err) { $("msg").textContent = t; $("msg").className = "msg" + (err ? " err" : ""); }
+
+  $("who").value = localStorage.getItem("lounge-who") || "";
+
+  Array.prototype.forEach.call(document.querySelectorAll("#when button"), function (b) {
+    b.onclick = function () {
+      Array.prototype.forEach.call(document.querySelectorAll("#when button"), function (x) { x.className = ""; });
+      b.className = "on";
+      when = b.getAttribute("data-v");
+      $("date").style.display = when === "pick" ? "block" : "none";
+    };
+  });
+
+  function dueValue() {
+    if (when === "pick") return $("date").value;
+    if (when === "") return "";
+    var d = new Date(); d.setDate(d.getDate() + (+when)); return iso(d);
+  }
+
+  function dueInfo(due) {
+    if (!due) return null;
+    var p = due.split("-"), d = new Date(+p[0], +p[1] - 1, +p[2]);
+    var t = new Date(); t.setHours(0, 0, 0, 0);
+    var diff = Math.round((d - t) / 86400000);
+    if (diff < 0) return { cls: "overdue", label: "Försenad" };
+    if (diff === 0) return { cls: "today", label: "Idag" };
+    if (diff === 1) return { cls: "", label: "Imorgon" };
+    return { cls: "", label: d.toLocaleDateString("sv-SE", diff < 7 ? { weekday: "long" } : { day: "numeric", month: "short" }) };
+  }
+
+  function render(tasks) {
+    tasks.sort(function (a, b) { return (a.due || "9999") < (b.due || "9999") ? -1 : 1; });
+    $("count").textContent = tasks.length ? tasks.length + " öppna" : "";
+    var ul = $("list");
+    ul.innerHTML = "";
+    if (!tasks.length) { ul.innerHTML = '<li class="empty">Listan är tom.</li>'; return; }
+    tasks.forEach(function (t) {
+      var info = dueInfo(t.due);
+      var li = document.createElement("li");
+      li.className = info ? info.cls : "";
+      var check = document.createElement("button");
+      check.className = "check";
+      check.setAttribute("aria-label", "Bocka av " + t.title);
+      var body = document.createElement("div"); body.className = "t";
+      var title = document.createElement("div"); title.textContent = t.title; body.appendChild(title);
+      if (t.notes) { var s = document.createElement("small"); s.textContent = t.notes.split("\n")[0]; body.appendChild(s); }
+      li.appendChild(check); li.appendChild(body);
+      if (info) { var d = document.createElement("span"); d.className = "due"; d.textContent = info.label; li.appendChild(d); }
+      check.onclick = function () {
+        li.className += " gone";
+        check.disabled = true;
+        api({ todo: "done", id: t.id }, render, function (e) {
+          li.className = li.className.replace(" gone", ""); check.disabled = false; msg(e.message || "Kunde inte bocka av", true);
+        });
+      };
+      ul.appendChild(li);
+    });
+  }
+
+  $("form").onsubmit = function (e) {
+    e.preventDefault();
+    var title = $("title").value.trim();
+    if (!title) { msg("Skriv en påminnelse.", true); $("title").focus(); return; }
+    if (when === "pick" && !$("date").value) { msg("Välj ett datum.", true); return; }
+    localStorage.setItem("lounge-who", $("who").value.trim());
+    $("addBtn").disabled = true; msg("Lägger till…");
+    api({ todo: "add", title: title, due: dueValue(), who: $("who").value }, function (tasks) {
+      $("addBtn").disabled = false; $("title").value = ""; msg("Tillagd! Syns på TV:n om några sekunder."); render(tasks);
+    }, function (err) {
+      $("addBtn").disabled = false; msg(err.message || "Något gick fel", true);
+    });
+  };
+
+  if (!K) {
+    $("list").innerHTML = '<li class="empty">Skanna QR-koden på TV:n för att öppna listan.</li>';
+    $("addBtn").disabled = true;
+  } else {
+    api({ todo: "list" }, render, function (e) {
+      $("list").innerHTML = '<li class="empty">' + (e.message === "Ogiltig länk" ? "Ogiltig länk. Skanna QR-koden på TV:n igen." : "Kunde inte hämta listan.") + "</li>";
+    });
+  }
+</script>
+</body>
+</html>
